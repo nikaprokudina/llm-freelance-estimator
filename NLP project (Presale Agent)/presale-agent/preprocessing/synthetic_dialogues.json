@@ -1,0 +1,68 @@
+[
+  {
+    "id": "web_landing_dialogue",
+    "domain": "development",
+    "format": "chat",
+    "input": "[12.03.2026 10:00] Анна: Нужен лендинг для курса английского.\n[12.03.2026 10:02] Роман: Подскажите, нужен только сайт или ещё личный кабинет?\n[12.03.2026 10:03] Анна: Только лендинг, но обязательно форма заявки и интеграция с amoCRM.\n[12.03.2026 10:04] Анна: Бюджет до 150 000 руб, желательно запустить за 3 недели.\n[12.03.2026 10:06] Роман: Ок, оценю.",
+    "expected_entities": {
+      "budget": "150 000 руб",
+      "deadline": "3 недели",
+      "stack": ["Amo Crm"]
+    }
+  },
+  {
+    "id": "mobile_app_brief",
+    "domain": "development",
+    "format": "brief",
+    "input": "Нужно мобильное приложение для доставки воды. iOS и Android. Нужны каталог, корзина, оплата онлайн, история заказов. Желательно React Native. Срок до 1 июля. Бюджет обсуждаем.",
+    "expected_entities": {
+      "budget": null,
+      "deadline": "1 июля",
+      "stack": ["React Native"]
+    }
+  },
+  {
+    "id": "design_brandbook_chat",
+    "domain": "design",
+    "format": "chat",
+    "input": "Мария: Нужен логотип и мини-брендбук для детского центра.\nИсполнитель: Есть ли уже фирменные цвета и примеры того, что нравится?\nМария: Хотим ярко, но не слишком мультяшно. Нужно успеть за 10 дней. Контакты: maria.brand@mail.ru",
+    "expected_entities": {
+      "budget": null,
+      "deadline": "10 дней",
+      "stack": []
+    }
+  },
+  {
+    "id": "marketing_context_ads",
+    "domain": "marketing",
+    "format": "brief",
+    "input": "Нужно настроить Яндекс Директ и Google Ads для интернет-магазина мебели. Сейчас реклама уже крутится, нужен аудит и новый запуск. Бюджет на услуги 120000 ₽, рекламный бюджет отдельно 300000 руб в месяц. KPI: заявки не дороже 2500 руб.",
+    "expected_entities": {
+      "budget": "120000 ₽",
+      "deadline": null,
+      "stack": ["Google Ads", "Яндекс Директ"]
+    }
+  },
+  {
+    "id": "docx_like_analytics_tz",
+    "domain": "analytics",
+    "format": "document",
+    "input": "Техническое задание\n1. Требуется собрать дашборд в Power BI.\n2. Источники: PostgreSQL, Excel, Google Sheets.\n3. Обязательно показать продажи, маржу, возвраты и выполнение KPI.\n4. Срок: 2 недели.\n5. Контакт: +7 (999) 123-45-67",
+    "expected_entities": {
+      "budget": null,
+      "deadline": "2 недели",
+      "stack": ["Postgresql"]
+    }
+  },
+  {
+    "id": "seo_support_dialogue",
+    "domain": "marketing",
+    "format": "chat",
+    "input": "Клиент: Нужен SEO-аудит сайта и план роста органики.\nПодрядчик: На какой CMS сайт и есть ли доступ к аналитике?\nКлиент: WordPress, доступ дадим. Важно начать на следующей неделе.\nКлиент: ИНН 7701234567, договор потом обсудим.",
+    "expected_entities": {
+      "budget": null,
+      "deadline": null,
+      "stack": ["Wordpress", "Seo"]
+    }
+  }
+]
