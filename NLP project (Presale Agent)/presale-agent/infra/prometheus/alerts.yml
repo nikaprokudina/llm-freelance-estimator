@@ -1,0 +1,16 @@
+groups:
+  - name: presale_http
+    rules:
+      - alert: HighHTTPErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status="5xx"}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total[5m])), 0.0001)
+          ) > 0.02
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Доля HTTP 5xx превышает 2% за 15 минут"
+          description: "Проверьте логи API и Sentry."
