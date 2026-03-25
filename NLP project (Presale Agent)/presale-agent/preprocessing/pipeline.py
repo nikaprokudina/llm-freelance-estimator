@@ -9,13 +9,13 @@ from typing import Iterable
 from .schemas import Attachment, Entities, Message, PreprocessingResult
 
 try:
-    import fitz  # type: ignore
-except Exception:  # pragma: no cover
+    import fitz  
+except Exception: 
     fitz = None
 
 try:
-    from docx import Document  # type: ignore
-except Exception:  # pragma: no cover
+    from docx import Document  
+except Exception:  
     Document = None
 
 

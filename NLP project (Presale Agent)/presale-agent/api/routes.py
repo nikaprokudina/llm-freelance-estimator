@@ -37,7 +37,7 @@ async def get_status(session_id: str, redis: Redis = Depends(get_redis)):
     return StatusResponse(
         session_id=session_id,
         status=session["status"],
-        questions=None,
+        questions=session.get("questions"), 
         result=session.get("result"),
         error=session.get("error"),
     )

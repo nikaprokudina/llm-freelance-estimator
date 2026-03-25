@@ -1,33 +1,43 @@
+version: '3.9'
+
 services:
   postgres:
-    image: postgres:15-alpine
+    image: postgres:14
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: presale
-    volumes:
-      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 5  
+    volumes:
+      - pgdata:/var/lib/postgresql/data
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --save 20 1 --loglevel warning
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
+    volumes:
+      - redis-data:/data
 
   api:
     build: .
+    restart: unless-stopped
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000
     env_file:
       - .env
     environment:
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/presale
     ports:
       - "8000:8000"
@@ -39,12 +49,12 @@ services:
 
   worker:
     build: .
-    # solo: один процесс — один HTTP /metrics на 9091 (иначе prefork конфликтует по порту)
+    restart: unless-stopped
     command: celery -A api.celery_app worker -l info --pool=solo
     env_file:
       - .env
     environment:
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/presale
       WORKER_METRICS_PORT: "9091"
     ports:
@@ -57,6 +67,7 @@ services:
 
   bot:
     build: .
+    restart: unless-stopped
     command: python -m bot.main
     env_file:
       - .env
@@ -69,6 +80,7 @@ services:
 
   alert-webhook:
     build: .
+    restart: unless-stopped
     command: uvicorn tools.alert_webhook:app --host 0.0.0.0 --port 5050
     env_file:
       - .env
@@ -80,6 +92,7 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.27.0
+    restart: unless-stopped
     volumes:
       - ./infra/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     command:
@@ -91,6 +104,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v2.54.1
+    restart: unless-stopped
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -107,6 +121,7 @@ services:
 
   grafana:
     image: grafana/grafana:11.2.0
+    restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
@@ -114,7 +129,7 @@ services:
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana_data:/var/lib/grafana
+      - grafana-data:/var/lib/grafana
     ports:
       - "3000:3000"
     depends_on:
@@ -122,4 +137,8 @@ services:
 
 volumes:
   pgdata:
-  grafana_data:
+    driver: local
+  grafana-data:
+    driver: local
+  redis-data:
+    driver: local

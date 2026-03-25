@@ -7,6 +7,12 @@ from aiogram.filters import CommandStart, Command
 from bot.keyboards import feedback_keyboard, retry_keyboard
 from bot.pdf_generator import generate_pdf, generate_txt
 import os
+import base64
+from aiogram import F
+from aiogram.types import Message, BufferedInputFile
+import uuid
+from aiogram.fsm.context import FSMContext
+from aiogram.filters import Command
 
 router = Router()
 
@@ -36,40 +42,29 @@ async def poll_result(session_id: str) -> dict:
     return {"status": "error", "error": "Timeout"}
 
 
-@router.message(CommandStart())
-async def cmd_start(message: Message):
-    await message.answer(
-        "👋 Привет! Я помогаю фрилансерам оценивать проекты по переписке.\n\n"
-        "Просто перешли мне диалог с заказчиком или загрузи файл с ТЗ "
-        "(PDF, DOCX или TXT) — и я подготовлю:\n"
-        "• Декомпозицию задач\n"
-        "• Оценку сроков и стоимости\n"
-        "• Черновик коммерческого предложения\n"
-        "• Список уточняющих вопросов\n\n"
-        "Отправляй материалы — начнём!"
-    )
+@router.message(Command("start"))
+async def cmd_start(message: Message, state: FSMContext):
+    await state.clear()
+    new_session_id = str(uuid.uuid4())
+    await state.update_data(session_id=new_session_id)
 
-@router.message(Command("help"))
-async def cmd_help(message: Message):
     await message.answer(
-        "📖 *Как пользоваться ботом:*\n\n"
-        "1. Отправь переписку с заказчиком текстом\n"
-        "2. Или загрузи файл с ТЗ (PDF, DOCX, TXT)\n"
-        "3. Бот проанализирует и выдаст:\n"
+       "👋 Привет! Я помогаю оценивать проекты.\n\n"
+        "Просто перешли мне диалог с заказчиком или загрузи файл с ТЗ (PDF, DOCX или TXT) — и я подготовлю:\n"
         "   • Декомпозицию задач\n"
         "   • Оценку сроков и стоимости\n"
         "   • Коммерческое предложение (PDF)\n\n"
-        "Если данных не хватает — бот задаст уточняющий вопрос.\n"
-        "После получения ответа от заказчика — перешли его боту."
+        "Если данных не хватает — бот задаст уточняющий вопрос.\n",
     )
 
 
+
+@router.message(F.text == "🔄 Новый анализ")
 @router.message(Command("new"))
-async def cmd_new(message: Message):
-    await message.answer(
-        "🔄 Готов к новому анализу!\n\n"
-        "Отправляй переписку с заказчиком или файл с ТЗ."
-    )
+async def cmd_new(message: Message, state: FSMContext):
+    await state.clear()
+    await message.answer("Готов к новому анализу!\n\n"
+        "Отправляй переписку с заказчиком или файл с ТЗ.")
 
 @router.message(F.text & ~F.text.startswith("/"))
 async def handle_text(message: Message):
@@ -87,38 +82,88 @@ async def handle_text(message: Message):
 
 
 @router.message(F.document)
-async def handle_document(message: Message):
-    doc: Document = message.document
-    mime = doc.mime_type or ""
-
-    if "pdf" in mime:
+async def handle_document(message: Message, state: FSMContext):
+    file_name = message.document.file_name.lower()
+    file_type = None
+    if file_name.endswith('.pdf'):
         file_type = "pdf"
-    elif "word" in mime or "docx" in mime:
+    elif file_name.endswith('.docx'):
         file_type = "docx"
-    elif "text" in mime:
+    elif file_name.endswith('.txt'):
         file_type = "txt"
     else:
-        await message.answer(
-            "⚠️ Неподдерживаемый формат. Отправь PDF, DOCX или TXT."
-        )
+        await message.answer("❌ Извините, я поддерживаю только PDF, DOCX и TXT.")
         return
 
-    status_msg = await message.answer("📥 Получил файл. Читаю...")
+    status_msg = await message.answer("⏳ Получаю и анализирую файл...")
 
-    file = await message.bot.get_file(doc.file_id)
-    file_bytes = await message.bot.download_file(file.file_path)
-    file_b64 = base64.b64encode(file_bytes.read()).decode()
+    try:
+        file = await message.bot.get_file(message.document.file_id)
+        file_io = await message.bot.download_file(file.file_path)
+        file_b64 = base64.b64encode(file_io.read()).decode('utf-8')
 
-    data = await call_api("post", "/analyze", json={
-        "chat_id": message.chat.id,
-        "file_content": file_b64,
-        "file_type": file_type,
-    })
-    session_id = data["session_id"]
+        payload = {
+            "chat_id": message.chat.id,
+            "file_content": file_b64,
+            "file_type": file_type,
+            "text": f"Файл: {file_name}"
+        }
+        
+        resp = await call_api("post", "/analyze", json=payload)
+        session_id = resp.get("session_id")
+        
+        if not session_id:
+            await status_msg.edit_text("❌ Ошибка: API не вернул ID сессии.")
+            return
 
-    await status_msg.edit_text("⏳ Анализирую содержимое...")
-    result = await poll_result(session_id)
-    await _send_result(message, status_msg, session_id, result)
+        data = await poll_result(session_id)
+        
+        status = data.get("status")
+        result_data = data.get("result")
+        questions = data.get("questions")
+
+        if status == "error":
+            await status_msg.edit_text(f"❌ Ошибка анализа: {data.get('error')}")
+
+        elif status == "waiting_clarification":
+            if questions:
+                qs_text = "\n".join([f"{i+1}. {q}" for i, q in enumerate(questions)])
+                await status_msg.edit_text(
+                    f"📋 *Для точной оценки нужно уточнить детали:*\n\n{qs_text}\n\n"
+                    "Пожалуйста, ответьте на вопросы одним сообщением.",
+                    parse_mode="Markdown"
+                )
+            else:
+                await status_msg.edit_text("🔄 Агент запрашивает уточнения, но список вопросов пуст.")
+
+        elif status == "done":
+            if not result_data:
+                await status_msg.edit_text("❌ Ошибка: Анализ завершен, но данные не получены.")
+                return
+
+            result_text = _format_result(result_data)
+            await status_msg.edit_text(result_text, parse_mode="Markdown")
+            
+            proposal = result_data.get("proposal_md")
+            if proposal:
+                try:
+                    pdf_path = generate_pdf(proposal, session_id)
+                    await message.answer_document(
+                        document=BufferedInputFile.from_file(pdf_path, filename="proposal.pdf"),
+                        caption="📄 Ваше коммерческое предложение"
+                    )
+                    os.remove(pdf_path)
+                except Exception as e:
+                    print(f"PDF Error: {e}")
+
+            await message.answer(
+                "Оцените работу агента:",
+                reply_markup=feedback_keyboard(session_id)
+            )
+            await state.clear()
+
+    except Exception as e:
+        await status_msg.edit_text(f"❌ Произошла ошибка при обработке файла: {str(e)}")
 
 
 @router.callback_query(F.data.startswith("like:") | F.data.startswith("dislike:"))

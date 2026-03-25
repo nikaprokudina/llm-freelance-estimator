@@ -13,7 +13,6 @@ from bot.handlers import router
 async def set_commands(bot: Bot):
     commands = [
         BotCommand(command="start", description="Начать работу"),
-        BotCommand(command="help", description="Как пользоваться ботом"),
         BotCommand(command="new", description="Новый анализ"),
     ]
     await bot.set_my_commands(commands)

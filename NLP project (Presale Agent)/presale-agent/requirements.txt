@@ -43,6 +43,7 @@ langgraph-checkpoint==4.0.1
 langgraph-prebuilt==1.0.8
 langgraph-sdk==0.3.12
 langsmith==0.7.22
+lxml==6.0.2
 magic-filter==1.0.12
 Markdown==3.10.2
 multidict==6.7.1
@@ -51,9 +52,9 @@ orjson==3.11.7
 ormsgpack==1.12.2
 packaging==26.0
 pillow==12.1.1
-prompt_toolkit==3.0.52
-prometheus-client==0.21.1
 prometheus-fastapi-instrumentator==7.0.0
+prometheus_client==0.21.1
+prompt_toolkit==3.0.52
 propcache==0.4.1
 psycopg2-binary==2.9.11
 pycparser==3.0
@@ -61,8 +62,10 @@ pydantic==2.12.5
 pydantic-settings==2.13.1
 pydantic_core==2.41.5
 pydyf==0.12.1
+PyMuPDF==1.27.2.2
 pyphen==0.17.2
 python-dateutil==2.9.0.post0
+python-docx==1.2.0
 python-dotenv==1.2.2
 python-multipart==0.0.22
 PyYAML==6.0.3

@@ -1,9 +1,15 @@
 import json
 import redis as sync_redis
 from api.celery_app import celery_app
+from dotenv import load_dotenv
+from api.settings import get_settings
 from preprocessing import preprocess_payload, PreprocessingError
 
-r = sync_redis.Redis.from_url("redis://localhost:6379/0", decode_responses=True)
+load_dotenv()
+_settings = get_settings()
+REDIS_URL = _settings.redis_url
+
+r = sync_redis.Redis.from_url(REDIS_URL, decode_responses=True)
 SESSION_TTL = 3600
 
 
@@ -21,12 +27,20 @@ def run_analysis(self, session_id: str, payload: dict):
         agent_payload = _prepare_agent_payload(session_id, payload)
         result = run_agent(session_id, agent_payload)
 
-        print(f"AGENT RESULT: {result}")
-
         if result.get("state") == "questions":
-            _update_status(session_id, "waiting_clarification", result=result)
+            _update_status(
+                session_id, 
+                "waiting_clarification", 
+                questions=result.get("questions"),
+                result=result
+            )
         else:
             _update_status(session_id, "done", result=result)
+
+        # if result.get("state") == "questions":
+        #     _update_status(session_id, "waiting_clarification", result=result)
+        # else:
+        #     _update_status(session_id, "done", result=result)
 
     except PreprocessingError as exc:
         _update_status(session_id, "error", error=str(exc))
@@ -50,6 +64,7 @@ def _prepare_agent_payload(session_id: str, payload: dict) -> dict:
         }
 
     result = preprocess_payload(session_id=session_id, payload=payload)
+    print(f"--- DEBUG PREPROCESSING ---\nТекст для агента: {result.agent_text[:500]}...")
 
     session_data.update(
         {
@@ -67,14 +82,21 @@ def _prepare_agent_payload(session_id: str, payload: dict) -> dict:
     }
 
 
-def _update_status(session_id: str, status: str, result=None, error=None):
+def _update_status(session_id: str, status: str, result=None, error=None, questions=None):
     raw = r.get(f"session:{session_id}")
     if not raw:
         return
     data = json.loads(raw)
+    
     data["status"] = status
+    
+    if questions is not None:
+        data["questions"] = questions
+    
     if result is not None:
         data["result"] = result
+        
     if error:
         data["error"] = error
+        
     r.setex(f"session:{session_id}", SESSION_TTL, json.dumps(data, ensure_ascii=False))
